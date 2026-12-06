@@ -1,673 +1,850 @@
-
-import streamlit as st
 import pandas as pd
+import streamlit as st
 
 # =====================================================
 # 1. KONFIGURASI HALAMAN
 # =====================================================
 
 st.set_page_config(
-    page_title="Air Quality AI Dashboard",
-    page_icon="🌐",
+    page_title="Pemantauan Kualitas Udara",
+    page_icon="🌿",
     layout="wide",
-    initial_sidebar_state="expanded"
+    initial_sidebar_state="expanded",
 )
 
 # =====================================================
-# 2. CUSTOM CSS
+# 2. DESAIN DASHBOARD
 # =====================================================
 
-st.markdown("""
+st.markdown(
+    """
 <style>
-
 .stApp {
-    background-color: #F4F7FB;
-}
-
-[data-testid="stHeader"] {
-    background-color: transparent;
+    background: #F4F7FB;
 }
 
 .block-container {
-    padding-top: 2rem;
+    max-width: 1480px;
+    padding-top: 1.6rem;
     padding-bottom: 3rem;
-    max-width: 1500px;
 }
 
-h1, h2, h3 {
-    color: #172B4D;
+h1, h2, h3, h4 {
+    color: #0F172A;
     font-weight: 700;
 }
 
-p {
-    color: #526078;
+p, label {
+    color: #475569;
+}
+
+[data-testid="stSidebar"] {
+    background: #0F172A;
+}
+
+[data-testid="stSidebar"] * {
+    color: #F8FAFC;
+}
+
+[data-testid="stSidebar"] [data-baseweb="select"] * {
+    color: #0F172A;
 }
 
 [data-testid="stMetric"] {
-    background-color: white;
-    border: 1px solid #E5EAF2;
-    padding: 20px;
-    border-radius: 12px;
-    box-shadow: 0 2px 8px rgba(20, 40, 80, 0.04);
+    background: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    padding: 16px 18px;
+    border-radius: 14px;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.04);
 }
 
 [data-testid="stMetricLabel"] {
     color: #64748B;
     font-weight: 600;
+    font-size: 0.9rem;
 }
 
 [data-testid="stMetricValue"] {
-    color: #172B4D;
+    color: #0F172A;
     font-weight: 700;
 }
 
-[data-testid="stSidebar"] {
-    background-color: #17243A;
-}
-
-[data-testid="stSidebar"] * {
-    color: #FFFFFF;
-}
-
-[data-testid="stSidebar"] [data-baseweb="select"] * {
-    color: #172B4D;
-}
-
 .stTabs [data-baseweb="tab-list"] {
-    gap: 12px;
+    gap: 8px;
+    margin-bottom: 8px;
 }
 
 .stTabs [data-baseweb="tab"] {
-    height: 48px;
-    background-color: white;
-    border-radius: 8px;
-    padding: 10px 20px;
+    background: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    border-radius: 10px;
+    padding: 10px 18px;
+    font-weight: 600;
+    color: #334155;
 }
 
 .stTabs [aria-selected="true"] {
-    background-color: #DBEAFE;
-    color: #1D4ED8;
+    background: #DBEAFE !important;
+    border-color: #93C5FD !important;
+    color: #1D4ED8 !important;
 }
 
 div[data-testid="stDataFrame"] {
-    border: 1px solid #E5EAF2;
-    border-radius: 10px;
+    border: 1px solid #E2E8F0;
+    border-radius: 12px;
+    overflow: hidden;
 }
 
 .stDownloadButton button {
-    background-color: #2563EB;
-    color: white;
-    border-radius: 8px;
+    background: #2563EB;
+    color: #FFFFFF;
+    border-radius: 9px;
     border: none;
+    font-weight: 600;
+    padding: 0.5rem 1rem;
 }
 
 .stDownloadButton button:hover {
-    background-color: #1D4ED8;
-    color: white;
+    background: #1D4ED8;
+    color: #FFFFFF;
 }
 
+.panduan-box {
+    background: #FFFFFF;
+    border-left: 4px solid #2563EB;
+    border-radius: 10px;
+    padding: 14px 18px;
+    margin-bottom: 16px;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+}
 </style>
-""", unsafe_allow_html=True)
+""",
+    unsafe_allow_html=True,
+)
 
 
 # =====================================================
-# 3. MEMBACA DATA
+# 3. FUNGSI BANTU
+# =====================================================
+
+LABEL_KOLOM = {
+    "id_monitoring_udara": "ID Catatan",
+    "session_id": "Sesi",
+    "waktu_tercatat": "Waktu Pencatatan",
+    "suhu": "Suhu (°C)",
+    "kelembaban": "Kelembaban (%)",
+    "pm10": "PM10 (µg/m³)",
+    "pm25": "PM2.5 (µg/m³)",
+    "barometer": "Tekanan Udara (hPa)",
+    "Status Deteksi": "Kondisi Pembacaan",
+    "skor_severity_tanpa_barometer": "Skor Keparahan",
+    "tingkat_severity_final": "Tingkat Keparahan",
+    "jumlah_kejadian": "Jumlah Kejadian",
+    "rata_rata_severity": "Rata-rata Keparahan",
+    "severity_tertinggi": "Keparahan Tertinggi",
+    "rendah": "Ringan (Rendah)",
+    "sedang": "Waspada (Sedang)",
+    "tinggi": "Mendesak (Tinggi)",
+}
+
+
+def format_sesi(value):
+    """Mengubah nilai sesi menjadi label yang mudah dibaca."""
+    try:
+        return f"Sesi {int(float(value))}"
+    except (ValueError, TypeError):
+        return f"Sesi {value}"
+
+
+def sort_key_sesi(value):
+    """Kunci pengurutan numerik agar Sesi 2 tidak kalah dengan Sesi 10."""
+    try:
+        return (0, float(value))
+    except (ValueError, TypeError):
+        return (1, str(value))
+
+
+def daftar_sesi(data):
+    """Mengambil daftar sesi secara berurutan."""
+    sesi = data["session_id"].dropna().unique().tolist()
+    return sorted(sesi, key=sort_key_sesi)
+
+
+def normalisasi_severity(series):
+    """Merapikan label tingkat keparahan agar konsisten."""
+    peta = {
+        "rendah": "Rendah",
+        "ringan": "Rendah",
+        "low": "Rendah",
+        "sedang": "Sedang",
+        "waspada": "Sedang",
+        "medium": "Sedang",
+        "tinggi": "Tinggi",
+        "mendesak": "Tinggi",
+        "high": "Tinggi",
+    }
+    return (
+        series.fillna("")
+        .astype(str)
+        .str.strip()
+        .str.lower()
+        .map(lambda x: peta.get(x, x.capitalize() if x else "Tidak Diketahui"))
+    )
+
+
+def tampilkan_tabel(data, kolom):
+    """Menampilkan tabel dengan nama kolom yang ramah dibaca."""
+    kolom_tersedia = [k for k in kolom if k in data.columns]
+    if not kolom_tersedia:
+        st.info("Kolom data belum tersedia untuk ditampilkan.")
+        return
+
+    tabel = data[kolom_tersedia].rename(columns=LABEL_KOLOM)
+    st.dataframe(tabel, use_container_width=True, hide_index=True)
+
+
+def siapkan_csv(data, kolom):
+    """Menyiapkan file CSV yang aman dibuka di Excel."""
+    kolom_tersedia = [k for k in kolom if k in data.columns]
+    tabel = data[kolom_tersedia].rename(columns=LABEL_KOLOM)
+    return tabel.to_csv(index=False).encode("utf-8-sig")
+
+
+# =====================================================
+# 4. MEMBACA DATA
 # =====================================================
 
 @st.cache_data
 def load_data():
-
     data = pd.read_csv("outputs/data_dashboard.csv")
 
-    data["waktu_tercatat"] = pd.to_datetime(
-        data["waktu_tercatat"],
-        errors="coerce"
-    )
-
-    # Memastikan kolom numerik terbaca dengan benar
-    kolom_numerik = [
+    kolom_wajib = [
+        "session_id",
+        "waktu_tercatat",
         "suhu",
         "kelembaban",
         "pm10",
         "pm25",
         "barometer",
-        "prediksi_if",
-        "skor_severity_tanpa_barometer"
+        "hybrid_anomaly",
+        "tingkat_severity_final",
     ]
 
+    kolom_hilang = [k for k in kolom_wajib if k not in data.columns]
+    if kolom_hilang:
+        raise ValueError(f"Kolom wajib tidak ditemukan: {', '.join(kolom_hilang)}")
+
+    data["waktu_tercatat"] = pd.to_datetime(data["waktu_tercatat"], errors="coerce")
+
+    kolom_numerik = [
+        "session_id",
+        "suhu",
+        "kelembaban",
+        "pm10",
+        "pm25",
+        "barometer",
+        "skor_severity_tanpa_barometer",
+    ]
     for kolom in kolom_numerik:
         if kolom in data.columns:
-            data[kolom] = pd.to_numeric(
-                data[kolom],
-                errors="coerce"
-            )
+            data[kolom] = pd.to_numeric(data[kolom], errors="coerce")
 
-    # Mengamankan pembacaan nilai boolean
-    kolom_boolean = [
-        "rule_based_anomaly",
-        "ai_anomaly",
-        "hybrid_anomaly"
-    ]
+    nilai_boolean = (
+        data["hybrid_anomaly"]
+        .astype(str)
+        .str.strip()
+        .str.lower()
+        .map({
+            "true": True,
+            "false": False,
+            "1": True,
+            "0": False,
+        })
+    )
+    if nilai_boolean.isna().any():
+        raise ValueError("Terdapat nilai tidak valid pada kolom hybrid_anomaly.")
 
-    for kolom in kolom_boolean:
-        data[kolom] = (
-            data[kolom]
-            .astype(str)
-            .str.lower()
-            .map({"true": True, "false": False})
-            .fillna(False)
-            .astype(bool)
-        )
+    data["hybrid_anomaly"] = nilai_boolean.astype(bool)
+    data["tingkat_severity_final"] = normalisasi_severity(
+        data["tingkat_severity_final"]
+    )
 
     return data
 
 
+@st.cache_data
+def load_rekap_severity():
+    rekap = pd.read_csv("outputs/rekap_severity_per_sesi.csv")
+
+    kolom_wajib = [
+        "session_id",
+        "jumlah_kejadian",
+        "rata_rata_severity",
+        "severity_tertinggi",
+        "rendah",
+        "sedang",
+        "tinggi",
+    ]
+    kolom_hilang = [k for k in kolom_wajib if k not in rekap.columns]
+    if kolom_hilang:
+        raise ValueError(f"Kolom rekap tidak ditemukan: {', '.join(kolom_hilang)}")
+
+    for kolom in ["jumlah_kejadian", "rata_rata_severity", "rendah", "sedang", "tinggi"]:
+        rekap[kolom] = pd.to_numeric(rekap[kolom], errors="coerce").fillna(0)
+
+    rekap["severity_tertinggi"] = normalisasi_severity(rekap["severity_tertinggi"])
+    rekap["_urutan_sesi"] = rekap["session_id"].map(sort_key_sesi)
+    rekap = rekap.sort_values("_urutan_sesi").drop(columns=["_urutan_sesi"]).reset_index(drop=True)
+
+    return rekap
+
+
 try:
     df = load_data()
-
 except Exception as e:
-    st.error(f"Gagal membaca data dashboard: {e}")
+    st.error(f"Gagal memuat data utama: {e}")
     st.stop()
-
 
 if df.empty:
-    st.warning("Data dashboard masih kosong.")
+    st.warning("Data pemantauan masih kosong.")
     st.stop()
+
+rekap = None
+pesan_rekap = ""
+try:
+    rekap = load_rekap_severity()
+except Exception as e:
+    pesan_rekap = str(e)
 
 
 # =====================================================
-# 4. PERHITUNGAN STATISTIK
+# 5. PERHITUNGAN RINGKASAN
 # =====================================================
 
 total_data = len(df)
-
-total_normal = (~df["hybrid_anomaly"]).sum()
-
-total_anomali = df["hybrid_anomaly"].sum()
-
-persentase_anomali = (
-    total_anomali / total_data * 100
-    if total_data > 0 else 0
-)
-
-severity = (
-    df["tingkat_severity_final"]
-    .value_counts()
-)
-
+total_normal = int((~df["hybrid_anomaly"]).sum())
+total_anomali = int(df["hybrid_anomaly"].sum())
+persentase_anomali = (total_anomali / total_data * 100) if total_data > 0 else 0.0
 waktu_terakhir = df["waktu_tercatat"].max()
+sesi_testing = daftar_sesi(df)
+jumlah_sesi_testing = len(sesi_testing)
 
 
 # =====================================================
-# 5. SIDEBAR
+# 6. SIDEBAR
 # =====================================================
 
 with st.sidebar:
+    st.markdown("# 🌿 UDARA SEHAT AI")
+    st.caption("PANDUAN & INFORMASI DATA")
+    st.divider()
 
-    st.markdown("# 🌐 AIR QUALITY AI")
+    st.markdown("### Tentang Dashboard")
+    st.write(
+        "Dashboard ini membantu memantau kondisi udara dari sensor dan "
+        "menandai pembacaan yang tidak wajar agar mudah diperiksa."
+    )
 
-    st.caption("ANOMALY DETECTION SYSTEM")
+    st.markdown("### Kamus Singkat")
+    st.write("- **Normal:** Pembacaan sensor dalam batas wajar.")
+    st.write("- **Tidak Wajar (Anomali):** Pembacaan menyimpang dari pola umum.")
+    st.write("- **PM2.5 & PM10:** Partikel debu halus di udara; makin tinggi makin perlu diwaspadai.")
+    st.write("- **Tingkat Keparahan:** *Rendah* (ringan), *Sedang* (waspada), *Tinggi* (mendesak).")
 
     st.divider()
 
-    st.markdown("### Navigation")
-
-    st.markdown("""
-    Dashboard ini digunakan untuk memantau
-    kualitas udara dan mendeteksi anomali
-    menggunakan metode AI.
-    """)
-
-    st.divider()
-
-    st.markdown("### Dataset Information")
-
-    st.write(f"Total Data: **{total_data:,}**")
+    st.markdown("### Ringkasan Kumpulan Data")
+    st.write("Total Keseluruhan: **38.531 baris** (52 sesi)")
+    st.write("Data Latihan Model: **27.116 baris** (41 sesi)")
+    st.write(f"Data Uji Dipantau: **{total_data:,} baris** ({jumlah_sesi_testing} sesi)")
 
     if pd.notna(waktu_terakhir):
-        st.write(
-            "Data Terakhir:",
-            waktu_terakhir.strftime("%d-%m-%Y %H:%M:%S")
-        )
-
-    st.divider()
-
-    st.caption("AI Anomaly Detection Project")
-    st.caption("Hybrid Rule-Based + Isolation Forest")
+        st.divider()
+        st.markdown("### Pembaruan Data Terakhir")
+        st.write(waktu_terakhir.strftime("%d-%m-%Y %H:%M:%S"))
 
 
 # =====================================================
-# 6. HEADER DASHBOARD
+# 7. HEADER
 # =====================================================
 
 st.markdown(
     """
-    <div style="
-        background: linear-gradient(120deg, #172B4D, #2563EB);
-        padding: 30px;
-        border-radius: 16px;
-        margin-bottom: 25px;
+<div style="
+    background: linear-gradient(120deg, #0F172A, #1D4ED8);
+    padding: 28px 32px;
+    border-radius: 16px;
+    margin-bottom: 22px;
+">
+    <h1 style="color: #FFFFFF; margin: 0; font-size: 30px;">
+        Pemantauan Kualitas Udara
+    </h1>
+    <p style="
+        color: #DBEAFE;
+        margin-top: 10px;
+        margin-bottom: 16px;
+        font-size: 15px;
+        line-height: 1.6;
     ">
-        <h1 style="color:white; margin:0;">
-            Air Quality Monitoring
-        </h1>
-        <p style="color:#DBEAFE; margin-top:10px;">
-            Dashboard Monitoring Kualitas Udara
-            Berbasis Artificial Intelligence
-        </p>
-        <span style="
-            background:#DBEAFE;
-            color:#1D4ED8;
-            padding:6px 12px;
-            border-radius:20px;
-            font-size:12px;
-            font-weight:bold;
-        ">
-            HYBRID AI DETECTION SYSTEM
-        </span>
-    </div>
-    """,
-    unsafe_allow_html=True
+        Pantau suhu, kelembaban, partikel debu udara, dan tekanan udara secara praktis
+        untuk mengenali kondisi tidak wajar sejak dini.
+    </p>
+    <span style="
+        display: inline-block;
+        background: #EFF6FF;
+        color: #1E40AF;
+        padding: 6px 14px;
+        border-radius: 999px;
+        font-size: 12px;
+        font-weight: 700;
+    ">
+        DETEKSI OTOMATIS BERBASIS AI
+    </span>
+</div>
+""",
+    unsafe_allow_html=True,
 )
 
 
 # =====================================================
-# 7. OVERVIEW STATISTIK
+# 8. RINGKASAN UTAMA & PEMBAGIAN DATA
 # =====================================================
 
-st.subheader("Overview Monitoring")
+st.subheader("Ringkasan Kondisi Pembacaan")
 
 col1, col2, col3, col4 = st.columns(4)
+col1.metric("Total Catatan Uji", f"{total_data:,}")
+col2.metric("Pembacaan Normal", f"{total_normal:,}")
+col3.metric("Pembacaan Tidak Wajar", f"{total_anomali:,}")
+col4.metric("Persentase Tidak Wajar", f"{persentase_anomali:.2f}%")
 
-col1.metric(
-    "Total Monitoring",
-    f"{total_data:,}"
+st.caption(
+    "Catatan 'Tidak Wajar' menandakan data sensor yang berbeda dari pola normal "
+    "dan layak dicek pada tab Detail Ketidakwajaran."
 )
 
-col2.metric(
-    "Data Normal",
-    f"{total_normal:,}"
-)
-
-col3.metric(
-    "Data Anomali",
-    f"{total_anomali:,}"
-)
-
-col4.metric(
-    "Anomaly Rate",
-    f"{persentase_anomali:.2f}%"
-)
-
-st.write("")
-
-col1, col2, col3 = st.columns(3)
-
-col1.metric(
-    "Severity Rendah",
-    f"{severity.get('Rendah', 0):,}"
-)
-
-col2.metric(
-    "Severity Sedang",
-    f"{severity.get('Sedang', 0):,}"
-)
-
-col3.metric(
-    "Severity Tinggi",
-    f"{severity.get('Tinggi', 0):,}"
-)
+with st.expander("Lihat informasi pembagian data latihan dan data uji"):
+    d1, d2, d3 = st.columns(3)
+    d1.metric("Seluruh Data", "38.531 baris", "52 sesi")
+    d2.metric("Data Latihan (Training)", "27.116 baris", "41 sesi")
+    d3.metric("Data Uji (Testing)", f"{total_data:,} baris", f"{jumlah_sesi_testing} sesi")
+    st.caption(
+        "Data dibagi per sesi pengamatan agar pengujian mencerminkan kondisi "
+        "pemantauan nyata di lapangan."
+    )
 
 
 # =====================================================
-# 8. TAB DASHBOARD
+# 9. TAB DASHBOARD
 # =====================================================
 
 tab1, tab2, tab3, tab4 = st.tabs([
-    "📊 Overview & Detection",
-    "🌡️ Sensor Monitoring",
-    "🕒 Riwayat Data",
-    "🚨 Detail Anomali"
+    "📊 Ringkasan Umum",
+    "🌡️ Grafik per Sensor",
+    "🕒 Riwayat Waktu",
+    "🚨 Detail Ketidakwajaran",
 ])
 
 
 # =====================================================
-# TAB 1 - OVERVIEW DAN DETECTION
+# TAB 1 - RINGKASAN UMUM
 # =====================================================
 
 with tab1:
+    st.markdown(
+        """
+        <div class="panduan-box">
+            <b>Cara membaca tab ini:</b> Lihat perbandingan jumlah data <b>Normal</b> dan
+            <b>Tidak Wajar</b>, lalu cek seberapa sering kejadian tidak wajar berada di
+            tingkat <b>Rendah</b>, <b>Sedang</b>, atau <b>Tinggi</b>.
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
-    st.subheader("Perbandingan Metode Deteksi")
+    st.subheader("Perbandingan Kondisi Pembacaan")
+    col1, col2 = st.columns([1.4, 1])
 
-    perbandingan = pd.DataFrame({
-        "Metode": [
-            "Rule-Based",
-            "Isolation Forest",
-            "Hybrid AI"
-        ],
-
-        "Normal": [
-            (~df["rule_based_anomaly"]).sum(),
-            (df["prediksi_if"] == 1).sum(),
-            (~df["hybrid_anomaly"]).sum()
-        ],
-
-        "Anomali": [
-            df["rule_based_anomaly"].sum(),
-            (df["prediksi_if"] == -1).sum(),
-            df["hybrid_anomaly"].sum()
-        ]
+    grafik_kondisi = pd.DataFrame({
+        "Kondisi": ["Normal", "Tidak Wajar"],
+        "Jumlah Catatan": [total_normal, total_anomali],
     })
 
-    col1, col2 = st.columns([1.5, 1])
-
     with col1:
-
-        st.markdown("#### Hasil Deteksi")
-
-        st.bar_chart(
-            perbandingan.set_index("Metode")
-        )
+        st.markdown("#### Grafik Jumlah Catatan")
+        st.bar_chart(grafik_kondisi.set_index("Kondisi"))
 
     with col2:
-
-        st.markdown("#### Ringkasan Deteksi")
-
-        st.dataframe(
-            perbandingan,
-            use_container_width=True,
-            hide_index=True
+        st.markdown("#### Tabel Ringkasan")
+        st.dataframe(grafik_kondisi, use_container_width=True, hide_index=True)
+        st.info(
+            "Sistem menggabungkan aturan ambang batas dan pembelajaran pola data "
+            "untuk menemukan pembacaan yang menyimpang."
         )
 
     st.divider()
+    st.subheader("Tingkat Keparahan Kejadian")
 
-    st.subheader("Distribusi Tingkat Severity")
+    if rekap is not None and not rekap.empty:
+        jumlah_kejadian = int(rekap["jumlah_kejadian"].sum())
+        total_rendah = int(rekap["rendah"].sum())
+        total_sedang = int(rekap["sedang"].sum())
+        total_tinggi = int(rekap["tinggi"].sum())
 
-    severity_data = (
-        df[df["tingkat_severity_final"] != "Normal"]
-        ["tingkat_severity_final"]
-        .value_counts()
-        .reindex(
-            ["Rendah", "Sedang", "Tinggi"],
-            fill_value=0
+        k1, k2, k3, k4 = st.columns(4)
+        k1.metric("Total Kejadian", f"{jumlah_kejadian:,}")
+        k2.metric("Rendah (Ringan)", f"{total_rendah:,}")
+        k3.metric("Sedang (Waspada)", f"{total_sedang:,}")
+        k4.metric("Tinggi (Mendesak)", f"{total_tinggi:,}")
+
+        st.caption(
+            "Satu kejadian dapat terdiri dari beberapa baris pembacaan beruntun "
+            "yang dikelompokkan sebagai satu peristiwa."
         )
-    )
 
-    col1, col2 = st.columns(2)
+        g1, g2 = st.columns(2)
 
-    with col1:
+        severity_series = pd.Series(
+            {"Rendah": total_rendah, "Sedang": total_sedang, "Tinggi": total_tinggi}
+        )
 
-        st.markdown("#### Jumlah Anomali")
+        with g1:
+            st.markdown("#### Grafik Tingkat Keparahan")
+            st.bar_chart(severity_series)
 
-        st.bar_chart(severity_data)
+        with g2:
+            st.markdown("#### Persentase Tiap Tingkat")
+            if jumlah_kejadian > 0:
+                tabel_severity = pd.DataFrame({
+                    "Tingkat Keparahan": ["Rendah (Ringan)", "Sedang (Waspada)", "Tinggi (Mendesak)"],
+                    "Jumlah Kejadian": [total_rendah, total_sedang, total_tinggi],
+                    "Persentase (%)": [
+                        round(total_rendah / jumlah_kejadian * 100, 2),
+                        round(total_sedang / jumlah_kejadian * 100, 2),
+                        round(total_tinggi / jumlah_kejadian * 100, 2),
+                    ],
+                })
+                st.dataframe(tabel_severity, use_container_width=True, hide_index=True)
+            else:
+                st.info("Belum ada kejadian yang tercatat.")
 
-    with col2:
+        st.divider()
+        st.subheader("Rekap Keparahan per Sesi")
 
-        st.markdown("#### Persentase Severity")
+        rekap_tampil = rekap.copy()
+        rekap_tampil["Label Sesi"] = rekap_tampil["session_id"].map(format_sesi)
 
-        total_severity = severity_data.sum()
-
-        if total_severity > 0:
-
-            tabel_severity = pd.DataFrame({
-                "Tingkat Severity": severity_data.index,
-                "Jumlah": severity_data.values,
-                "Persentase (%)": (
-                    severity_data.values /
-                    total_severity * 100
-                ).round(2)
-            })
-
-            st.dataframe(
-                tabel_severity,
-                use_container_width=True,
-                hide_index=True
+        st.markdown("#### Rata-rata Skor Keparahan per Sesi")
+        st.line_chart(
+            rekap_tampil.set_index("Label Sesi")[["rata_rata_severity"]].rename(
+                columns={"rata_rata_severity": "Rata-rata Keparahan"}
             )
+        )
+
+        st.markdown("#### Rincian Tiap Sesi")
+        tampilkan_tabel(
+            rekap_tampil,
+            [
+                "Label Sesi",
+                "jumlah_kejadian",
+                "rata_rata_severity",
+                "severity_tertinggi",
+                "rendah",
+                "sedang",
+                "tinggi",
+            ],
+        )
+    else:
+        st.warning(
+            "Data rekap keparahan per sesi belum dapat ditampilkan. "
+            f"Detail: {pesan_rekap or 'Data rekap kosong.'}"
+        )
 
 
 # =====================================================
-# TAB 2 - SENSOR MONITORING
+# TAB 2 - GRAFIK PER SENSOR
 # =====================================================
 
 with tab2:
+    st.markdown(
+        """
+        <div class="panduan-box">
+            <b>Cara membaca tab ini:</b> Pilih sesi dan salah satu parameter sensor
+            untuk melihat naik-turunnya nilai dari waktu ke waktu beserta nilai
+            terendah, rata-rata, dan tertingginya.
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
-    st.subheader("Monitoring Nilai Sensor")
+    st.subheader("Monitoring Nilai Sensor per Sesi")
 
-    df_sensor = df.dropna(
-        subset=["waktu_tercatat"]
-    ).sort_values("waktu_tercatat")
+    f1, f2, f3 = st.columns([1.2, 1.2, 1.6])
+
+    with f1:
+        pilihan_sesi_sensor = st.selectbox(
+            "Pilih Sesi",
+            sesi_testing,
+            format_func=format_sesi,
+            key="sensor_session",
+        )
 
     daftar_sensor = {
-        "Suhu": ("suhu", "°C"),
-        "Kelembaban": ("kelembaban", "%"),
-        "PM10": ("pm10", "µg/m³"),
-        "PM2.5": ("pm25", "µg/m³"),
-        "Barometer": ("barometer", "hPa")
+        "Suhu Udara (°C)": ("suhu", "°C"),
+        "Kelembaban Udara (%)": ("kelembaban", "%"),
+        "Partikel Debu PM10 (µg/m³)": ("pm10", "µg/m³"),
+        "Partikel Debu Halus PM2.5 (µg/m³)": ("pm25", "µg/m³"),
+        "Tekanan Udara / Barometer (hPa)": ("barometer", "hPa"),
     }
 
-    pilihan_sensor = st.selectbox(
-        "Pilih Sensor",
-        list(daftar_sensor.keys())
-    )
+    with f2:
+        pilihan_sensor = st.selectbox(
+            "Pilih Parameter Sensor",
+            list(daftar_sensor.keys()),
+            key="sensor_parameter",
+        )
+
+    with f3:
+        jumlah_titik = st.select_slider(
+            "Jumlah Titik Data Terbaru",
+            options=[50, 100, 250, 500, 1000, 2000],
+            value=500,
+            key="sensor_jumlah_data",
+        )
 
     nama_kolom, satuan = daftar_sensor[pilihan_sensor]
 
-    jumlah_titik = st.select_slider(
-        "Jumlah data yang ditampilkan",
-        options=[100, 250, 500, 1000, 2000, 5000],
-        value=1000
+    df_sensor_sesi = (
+        df[df["session_id"] == pilihan_sesi_sensor]
+        .dropna(subset=["waktu_tercatat"])
+        .sort_values("waktu_tercatat")
     )
 
-    grafik_sensor = df_sensor[
-        ["waktu_tercatat", nama_kolom]
-    ].dropna().tail(jumlah_titik)
+    m1, m2 = st.columns(2)
+    m1.metric("Sesi Aktif", format_sesi(pilihan_sesi_sensor))
+    m2.metric("Jumlah Data di Sesi Ini", f"{len(df_sensor_sesi):,}")
 
-    st.markdown(f"#### Grafik {pilihan_sensor}")
+    grafik_sensor = (
+        df_sensor_sesi[["waktu_tercatat", nama_kolom]]
+        .dropna()
+        .tail(jumlah_titik)
+    )
+
+    st.markdown(f"#### {pilihan_sensor} — {format_sesi(pilihan_sesi_sensor)}")
 
     if not grafik_sensor.empty:
-
         st.line_chart(
-            grafik_sensor.set_index("waktu_tercatat"),
-            y=nama_kolom
+            grafik_sensor.set_index("waktu_tercatat")[[nama_kolom]].rename(
+                columns={nama_kolom: pilihan_sensor}
+            )
         )
 
-        nilai_min = grafik_sensor[nama_kolom].min()
-        nilai_mean = grafik_sensor[nama_kolom].mean()
-        nilai_max = grafik_sensor[nama_kolom].max()
-
-        col1, col2, col3 = st.columns(3)
-
-        col1.metric(
-            "Nilai Minimum",
-            f"{nilai_min:.2f} {satuan}"
-        )
-
-        col2.metric(
-            "Nilai Rata-rata",
-            f"{nilai_mean:.2f} {satuan}"
-        )
-
-        col3.metric(
-            "Nilai Maksimum",
-            f"{nilai_max:.2f} {satuan}"
-        )
-
+        s1, s2, s3 = st.columns(3)
+        s1.metric("Terendah", f"{grafik_sensor[nama_kolom].min():.2f} {satuan}")
+        s2.metric("Rata-rata", f"{grafik_sensor[nama_kolom].mean():.2f} {satuan}")
+        s3.metric("Tertinggi", f"{grafik_sensor[nama_kolom].max():.2f} {satuan}")
     else:
-        st.info("Tidak ada data sensor yang tersedia.")
+        st.warning("Tidak ada data sensor yang dapat ditampilkan untuk sesi ini.")
 
 
 # =====================================================
-# TAB 3 - RIWAYAT DATA
+# TAB 3 - RIWAYAT WAKTU
 # =====================================================
 
 with tab3:
+    st.markdown(
+        """
+        <div class="panduan-box">
+            <b>Cara membaca tab ini:</b> Gunakan filter waktu dan sesi untuk memeriksa
+            catatan mentah pembacaan sensor, lalu unduh hasilnya dalam format CSV bila perlu.
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
-    st.subheader("Riwayat Data Monitoring")
+    st.subheader("Riwayat Pembacaan Sensor")
 
-    if pd.notna(waktu_terakhir):
+    r1, r2 = st.columns([1.5, 1])
 
-        rentang_waktu = st.radio(
-            "Pilih rentang waktu",
-            ["10 Menit Terakhir", "30 Menit Terakhir"],
-            horizontal=True
+    with r1:
+        pilihan_rentang = st.radio(
+            "Rentang Waktu dari Data Terakhir",
+            ["10 Menit Terakhir", "30 Menit Terakhir", "60 Menit Terakhir", "Semua Data"],
+            horizontal=True,
+            key="history_range",
         )
 
-        menit = (
-            10 if rentang_waktu == "10 Menit Terakhir"
-            else 30
+    with r2:
+        pilihan_sesi_riwayat = st.selectbox(
+            "Filter Sesi",
+            ["Semua Sesi"] + sesi_testing,
+            format_func=lambda x: "Semua Sesi" if x == "Semua Sesi" else format_sesi(x),
+            key="history_session",
         )
 
-        batas_waktu = (
-            waktu_terakhir -
-            pd.Timedelta(minutes=menit)
-        )
+    data_dasar = df.dropna(subset=["waktu_tercatat"]).copy()
+    if pilihan_sesi_riwayat != "Semua Sesi":
+        data_dasar = data_dasar[data_dasar["session_id"] == pilihan_sesi_riwayat]
 
-        df_riwayat = df[
-            (df["waktu_tercatat"] >= batas_waktu) &
-            (df["waktu_tercatat"] <= waktu_terakhir)
-        ].sort_values(
-            "waktu_tercatat",
-            ascending=False
-        )
+    if not data_dasar.empty:
+        waktu_akhir_riwayat = data_dasar["waktu_tercatat"].max()
 
-        st.caption(
-            f"Periode: {batas_waktu} sampai {waktu_terakhir}"
-        )
+        peta_menit = {
+            "10 Menit Terakhir": 10,
+            "30 Menit Terakhir": 30,
+            "60 Menit Terakhir": 60,
+        }
 
-        st.metric(
-            "Jumlah Data dalam Periode",
-            f"{len(df_riwayat):,}"
+        if pilihan_rentang in peta_menit:
+            batas_waktu = waktu_akhir_riwayat - pd.Timedelta(minutes=peta_menit[pilihan_rentang])
+            df_riwayat = data_dasar[
+                (data_dasar["waktu_tercatat"] >= batas_waktu)
+                & (data_dasar["waktu_tercatat"] <= waktu_akhir_riwayat)
+            ].copy()
+            st.caption(
+                f"Rentang waktu: {batas_waktu.strftime('%d-%m-%Y %H:%M:%S')} "
+                f"s/d {waktu_akhir_riwayat.strftime('%d-%m-%Y %H:%M:%S')}"
+            )
+        else:
+            df_riwayat = data_dasar.copy()
+            st.caption("Menampilkan seluruh catatan waktu yang tersedia pada pilihan sesi.")
+
+        df_riwayat = df_riwayat.sort_values("waktu_tercatat", ascending=False).copy()
+        df_riwayat["Status Deteksi"] = df_riwayat["hybrid_anomaly"].map({
+            True: "Tidak Wajar",
+            False: "Normal",
+        })
+        df_riwayat["Label Sesi"] = df_riwayat["session_id"].map(format_sesi)
+
+        c1, c2 = st.columns(2)
+        c1.metric("Jumlah Baris Ditampilkan", f"{len(df_riwayat):,}")
+        c2.metric(
+            "Sesi Dipilih",
+            "Semua Sesi" if pilihan_sesi_riwayat == "Semua Sesi" else format_sesi(pilihan_sesi_riwayat),
         )
 
         kolom_riwayat = [
             "waktu_tercatat",
+            "Label Sesi",
             "suhu",
             "kelembaban",
             "pm10",
             "pm25",
             "barometer",
-            "kategori_hybrid",
-            "tingkat_severity_final"
+            "Status Deteksi",
+            "tingkat_severity_final",
         ]
 
-        st.dataframe(
-            df_riwayat[kolom_riwayat],
-            use_container_width=True,
-            hide_index=True
-        )
+        st.markdown("#### Tabel Riwayat")
+        tampilkan_tabel(df_riwayat, kolom_riwayat)
 
         st.download_button(
-            "Download Riwayat CSV",
-            data=df_riwayat[kolom_riwayat].to_csv(index=False),
-            file_name="riwayat_monitoring.csv",
-            mime="text/csv"
+            "📥 Unduh Riwayat (CSV)",
+            data=siapkan_csv(df_riwayat, kolom_riwayat),
+            file_name="riwayat_kualitas_udara.csv",
+            mime="text/csv",
         )
-
     else:
-        st.warning("Timestamp data tidak tersedia.")
+        st.info("Tidak ada data yang cocok dengan filter yang dipilih.")
 
 
 # =====================================================
-# TAB 4 - DETAIL ANOMALI
+# TAB 4 - DETAIL KETIDAKWAJARAN
 # =====================================================
 
 with tab4:
+    st.markdown(
+        """
+        <div class="panduan-box">
+            <b>Cara membaca tab ini:</b> Fokus melihat catatan yang terdeteksi
+            <b>Tidak Wajar</b>. Saring berdasarkan sesi atau tingkat keparahan untuk
+            menemukan waktu yang paling perlu diperhatikan.
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
-    st.subheader("Detail Data Anomali")
+    st.subheader("Daftar Pembacaan Tidak Wajar")
 
-    df_anomali = df[
-        df["hybrid_anomaly"] == True
-    ].copy()
+    df_anomali = df[df["hybrid_anomaly"]].copy()
 
-    col1, col2 = st.columns(2)
+    a1, a2 = st.columns(2)
+    with a1:
+        pilihan_sesi_anomali = st.selectbox(
+            "Pilih Sesi",
+            ["Semua Sesi"] + sesi_testing,
+            format_func=lambda x: "Semua Sesi" if x == "Semua Sesi" else format_sesi(x),
+            key="anomaly_session",
+        )
 
-    with col1:
-
+    with a2:
         pilihan_severity = st.multiselect(
-            "Filter Severity",
+            "Filter Tingkat Keparahan",
             ["Rendah", "Sedang", "Tinggi"],
-            default=["Rendah", "Sedang", "Tinggi"]
+            default=["Rendah", "Sedang", "Tinggi"],
+            key="anomaly_severity",
         )
 
-    with col2:
+    if pilihan_sesi_anomali != "Semua Sesi":
+        df_anomali = df_anomali[df_anomali["session_id"] == pilihan_sesi_anomali]
 
-        daftar_metode = sorted(
-            df_anomali["kategori_hybrid"]
-            .dropna()
-            .unique()
-            .tolist()
-        )
+    if pilihan_severity:
+        df_anomali = df_anomali[df_anomali["tingkat_severity_final"].isin(pilihan_severity)]
+    else:
+        df_anomali = df_anomali.iloc[0:0]
 
-        pilihan_metode = st.multiselect(
-            "Filter Metode Deteksi",
-            daftar_metode,
-            default=daftar_metode
-        )
+    df_anomali = df_anomali.sort_values("waktu_tercatat", ascending=False).copy()
+    df_anomali["Label Sesi"] = df_anomali["session_id"].map(format_sesi)
 
-    df_anomali = df_anomali[
-        df_anomali["tingkat_severity_final"].isin(
-            pilihan_severity
-        )
-        &
-        df_anomali["kategori_hybrid"].isin(
-            pilihan_metode
-        )
-    ]
+    st.divider()
 
-    df_anomali = df_anomali.sort_values(
-        "waktu_tercatat",
-        ascending=False
-    )
+    x1, x2, x3, x4 = st.columns(4)
+    x1.metric("Total Catatan Tidak Wajar", f"{len(df_anomali):,}")
+    x2.metric("Rendah", f"{(df_anomali['tingkat_severity_final'] == 'Rendah').sum():,}")
+    x3.metric("Sedang", f"{(df_anomali['tingkat_severity_final'] == 'Sedang').sum():,}")
+    x4.metric("Tinggi", f"{(df_anomali['tingkat_severity_final'] == 'Tinggi').sum():,}")
 
-    st.metric(
-        "Total Anomali Sesuai Filter",
-        f"{len(df_anomali):,}"
-    )
+    if pilihan_sesi_anomali == "Semua Sesi":
+        st.info("Menampilkan data tidak wajar dari seluruh sesi uji.")
+    else:
+        st.info(f"Menampilkan data tidak wajar pada {format_sesi(pilihan_sesi_anomali)}.")
 
     kolom_anomali = [
         "id_monitoring_udara",
+        "Label Sesi",
         "waktu_tercatat",
         "suhu",
         "kelembaban",
         "pm10",
         "pm25",
         "barometer",
-        "kategori_hybrid",
         "skor_severity_tanpa_barometer",
-        "tingkat_severity_final"
+        "tingkat_severity_final",
     ]
 
-    st.dataframe(
-        df_anomali[kolom_anomali],
-        use_container_width=True,
-        hide_index=True
-    )
+    st.markdown("#### Tabel Rincian")
+    tampilkan_tabel(df_anomali, kolom_anomali)
 
     st.download_button(
-        label="📥 Download Data Anomali CSV",
-        data=df_anomali[kolom_anomali].to_csv(index=False),
-        file_name="data_anomali_dashboard.csv",
-        mime="text/csv"
+        label="📥 Unduh Data Tidak Wajar (CSV)",
+        data=siapkan_csv(df_anomali, kolom_anomali),
+        file_name="data_tidak_wajar_udara.csv",
+        mime="text/csv",
     )
 
 
 # =====================================================
-# 9. FOOTER
+# 10. FOOTER
 # =====================================================
 
 st.divider()
-
 st.markdown(
     """
-    <div style="text-align:center; padding:10px;">
-        <p style="color:#64748B; font-size:13px;">
-            AI Anomaly Detection System
-            <br>
-            Air Quality Monitoring Dashboard
-            <br>
-            Hybrid Rule-Based & Isolation Forest
-        </p>
-    </div>
-    """,
-    unsafe_allow_html=True
+<div style="text-align:center; padding:12px;">
+    <p style="color:#64748B; font-size:13px; margin:0;">
+        <b>Dashboard Pemantauan Kualitas Udara</b> · Sistem Deteksi Kondisi Tidak Wajar Berbasis AI
+    </p>
+</div>
+""",
+    unsafe_allow_html=True,
 )
