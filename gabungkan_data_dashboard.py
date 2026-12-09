@@ -7,7 +7,7 @@ import pandas as pd
 # =====================================================
 
 df_hybrid = pd.read_csv(
-    "outputs/hasil_hybrid_ai_testing_no_tvoc.csv"
+    "outputs/hasil_hybrid_ai_detail.csv"
 )
 
 df_severity = pd.read_csv(
@@ -18,25 +18,27 @@ df_severity = pd.read_csv(
 # 2. VALIDASI DATA
 # =====================================================
 
-# Memastikan ID tidak duplikat
 if df_hybrid["id_monitoring_udara"].duplicated().any():
     raise ValueError("ID duplikat ditemukan pada data Hybrid AI.")
 
 if df_severity["id_monitoring_udara"].duplicated().any():
     raise ValueError("ID duplikat ditemukan pada data Severity.")
 
-# Memastikan kolom Hybrid AI tersedia
 kolom_wajib = [
     "id_monitoring_udara",
     "session_id",
     "waktu_tercatat",
     "hybrid_anomaly",
-    "kategori_hybrid"
+    "kategori_hybrid",
+    "keterangan_anomali_final"
 ]
 
 for kolom in kolom_wajib:
     if kolom not in df_hybrid.columns:
         raise ValueError(f"Kolom {kolom} tidak ditemukan.")
+
+if df_hybrid["keterangan_anomali_final"].isna().any():
+    raise ValueError("Ada keterangan anomali yang kosong.")
 
 # =====================================================
 # 3. MEMILIH DATA SEVERITY
@@ -62,10 +64,9 @@ df_dashboard = df_hybrid.merge(
 )
 
 # =====================================================
-# 5. VALIDASI HASIL HYBRID AI
+# 5. VALIDASI HYBRID AI
 # =====================================================
 
-# Memastikan boolean terbaca dengan benar
 if df_dashboard["hybrid_anomaly"].dtype != bool:
     df_dashboard["hybrid_anomaly"] = (
         df_dashboard["hybrid_anomaly"]
@@ -81,7 +82,6 @@ if df_dashboard["hybrid_anomaly"].isna().any():
 # 6. MENGATUR SEVERITY
 # =====================================================
 
-# Data normal mendapatkan Severity 0
 mask_normal = ~df_dashboard["hybrid_anomaly"]
 
 df_dashboard.loc[
@@ -92,7 +92,6 @@ df_dashboard.loc[
     mask_normal, "skor_severity_tanpa_barometer"
 ] = 0
 
-# Anomali wajib memiliki Severity Score
 mask_anomali = df_dashboard["hybrid_anomaly"]
 
 if df_dashboard.loc[
@@ -125,19 +124,16 @@ print("\nJUMLAH SESI:")
 print(df_dashboard["session_id"].nunique())
 
 print("\nDISTRIBUSI HYBRID AI:")
-print(
-    df_dashboard["hybrid_anomaly"]
-    .value_counts()
-)
+print(df_dashboard["hybrid_anomaly"].value_counts())
 
 print("\nDISTRIBUSI SEVERITY:")
-print(
-    df_dashboard["tingkat_severity_final"]
-    .value_counts()
-)
+print(df_dashboard["tingkat_severity_final"].value_counts())
 
 print("\nTOTAL KEJADIAN ANOMALI:")
 print(df_dashboard["hybrid_anomaly"].sum())
+
+print("\nKETERANGAN ANOMALI:")
+print(df_dashboard["keterangan_anomali_final"].value_counts().head(10))
 
 print("\nDUPLIKAT ID:")
 print(df_dashboard["id_monitoring_udara"].duplicated().sum())

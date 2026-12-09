@@ -1,3 +1,4 @@
+# -*- coding: utf-8 -*-
 import pandas as pd
 import streamlit as st
 
@@ -21,6 +22,22 @@ st.markdown(
 <style>
 .stApp {
     background: #F4F7FB;
+    animation: pageFadeIn 0.7s ease-out both;
+}
+
+@keyframes pageFadeIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes softRise {
+    from { opacity: 0; transform: translateY(12px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes gentlePulse {
+    0%, 100% { box-shadow: 0 4px 12px rgba(15, 23, 42, 0.04); }
+    50% { box-shadow: 0 8px 20px rgba(37, 99, 235, 0.10); }
 }
 
 .block-container {
@@ -56,6 +73,13 @@ p, label {
     padding: 16px 18px;
     border-radius: 14px;
     box-shadow: 0 4px 12px rgba(15, 23, 42, 0.04);
+    transition: transform 0.25s ease, box-shadow 0.25s ease;
+    animation: softRise 0.65s ease both;
+}
+
+[data-testid="stMetric"]:hover {
+    transform: translateY(-4px);
+    animation: gentlePulse 2s ease-in-out infinite;
 }
 
 [data-testid="stMetricLabel"] {
@@ -72,6 +96,14 @@ p, label {
 .stTabs [data-baseweb="tab-list"] {
     gap: 8px;
     margin-bottom: 8px;
+}
+
+.stTabs [data-baseweb="tab-panel"] {
+    animation: softRise 0.4s ease-out both;
+}
+
+div[data-testid="stDataFrame"] {
+    animation: softRise 0.55s ease-out both;
 }
 
 .stTabs [data-baseweb="tab"] {
@@ -131,6 +163,7 @@ LABEL_KOLOM = {
     "id_monitoring_udara": "ID Catatan",
     "session_id": "Sesi",
     "waktu_tercatat": "Waktu Pencatatan",
+    "keterangan_anomali_final": "Jenis Anomali / Sensor",
     "suhu": "Suhu (°C)",
     "kelembaban": "Kelembaban (%)",
     "pm10": "PM10 (µg/m³)",
@@ -228,6 +261,7 @@ def load_data():
         "barometer",
         "hybrid_anomaly",
         "tingkat_severity_final",
+        "keterangan_anomali_final",
     ]
 
     kolom_hilang = [k for k in kolom_wajib if k not in data.columns]
@@ -757,8 +791,10 @@ with tab4:
         """
         <div class="panduan-box">
             <b>Cara membaca tab ini:</b> Fokus melihat catatan yang terdeteksi
-            <b>Tidak Wajar</b>. Saring berdasarkan sesi atau tingkat keparahan untuk
-            menemukan waktu yang paling perlu diperhatikan.
+            <b>Tidak Wajar</b>. Kolom <b>Jenis Anomali / Sensor</b> menjelaskan anomali
+            yang dikenali oleh rule-based. Jika hanya AI yang mendeteksi pola tidak normal,
+            sensor spesifik belum tentu dapat ditentukan. Saring berdasarkan sesi atau
+            tingkat keparahan untuk menemukan waktu yang perlu diperiksa.
         </div>
         """,
         unsafe_allow_html=True,
@@ -813,6 +849,7 @@ with tab4:
         "id_monitoring_udara",
         "Label Sesi",
         "waktu_tercatat",
+        "keterangan_anomali_final",
         "suhu",
         "kelembaban",
         "pm10",

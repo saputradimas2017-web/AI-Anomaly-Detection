@@ -19,3 +19,12 @@ __pycache__/
 # Operating system
 .DS_Store
 Thumbs.db
+
+# Local database
+api/sensor_history.db
+
+# Backup files
+api/*_backup.py
+
+# Temporary analysis files
+cek_kolom.py
