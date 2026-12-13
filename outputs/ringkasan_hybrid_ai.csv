@@ -1,5 +1,5 @@
 kategori_hybrid,jumlah_data,jumlah_anomali,skor_rata_rata,persentase
-Anomali - AI saja,792,792,-0.03011,6.94
-Anomali - Rule-Based + AI,740,740,-0.0349,6.48
-Anomali - Rule-Based saja,1871,1871,0.04659,16.39
-Normal,8012,0,0.08579,70.19
+Anomali - AI saja,737,737,-0.03011,6.46
+Anomali - Rule-Based + AI,795,795,-0.03457,6.96
+Anomali - Rule-Based saja,1979,1979,0.04612,17.34
+Normal,7904,0,0.08645,69.24

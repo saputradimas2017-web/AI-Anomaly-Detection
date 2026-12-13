@@ -1,0 +1,22 @@
+{
+  "suhu":{
+    "bawah":15.04,
+    "atas":38.48
+  },
+  "kelembaban":{
+    "bawah":20.5,
+    "atas":96.5
+  },
+  "pm10":{
+    "bawah":-17.0,
+    "atas":79.0
+  },
+  "pm25":{
+    "bawah":-5.0,
+    "atas":35.0
+  },
+  "barometer":{
+    "bawah":694.285,
+    "atas":708.325
+  }
+}

@@ -95,9 +95,7 @@ def predict():
             "kategori": hasil["status"],
             "hybrid_anomaly": hasil["hybrid_anomaly"],
             "keterangan_anomali": hasil["keterangan_anomali"],
-            "data_sensor": nilai_sensor,
-            "hasil_rule_based": hasil["hasil_rule_based"],
-            "hasil_ai": hasil["hasil_ai"]
+            "data_sensor": nilai_sensor
         }), 200
 
     except (TypeError, ValueError, OverflowError) as error:

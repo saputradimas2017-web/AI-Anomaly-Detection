@@ -1,5 +1,6 @@
 
-import pandas as pd
+import json
+from pathlib import Path
 
 
 # Ambang Spike dari notebook
@@ -13,29 +14,9 @@ BATAS_STUCK = {
     "pm25": 15
 }
 
-# Batas IQR dari dataset pelatihan no-TVOC
-BATAS_IQR = {
-    "suhu": {
-        "bawah": 14.69,
-        "atas": 39.33
-    },
-    "kelembaban": {
-        "bawah": 20.5,
-        "atas": 96.5
-    },
-    "pm10": {
-        "bawah": -16.0,
-        "atas": 80.0
-    },
-    "pm25": {
-        "bawah": -4.0,
-        "atas": 36.0
-    },
-    "barometer": {
-        "bawah": 694.660000000000082,
-        "atas": 709.140000000000100
-    }
-}
+# Notebook 03 menghitung batas IQR dari sesi pelatihan.
+IQR_PATH = Path(__file__).resolve().parent.parent / "models" / "batas_iqr.json"
+BATAS_IQR = json.loads(IQR_PATH.read_text(encoding="utf-8"))
 
 
 def deteksi_rule_based(fitur):
