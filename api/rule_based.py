@@ -90,3 +90,65 @@ def deteksi_rule_based(fitur):
         "unusual_value": bool(unusual_value),
         "rule_based_anomaly": rule_based_anomaly
     }
+
+def deteksi_rule_based_semua(fitur):
+    """
+    Mendeteksi Spike, Stuck, dan Unusual
+    pada seluruh baris fitur sensor.
+    """
+
+    hasil = pd.DataFrame(index=fitur.index)
+
+    # 1. Deteksi Spike
+    hasil["spike_pm10"] = (
+        fitur["pm10_delta"].abs() > BATAS_SPIKE_PM10
+    )
+
+    hasil["spike_pm25"] = (
+        fitur["pm25_delta"].abs() > BATAS_SPIKE_PM25
+    )
+
+    hasil["kandidat_spike"] = (
+        hasil["spike_pm10"] |
+        hasil["spike_pm25"]
+    )
+
+    # 2. Deteksi Stuck
+    for sensor, batas in BATAS_STUCK.items():
+        hasil[f"stuck_{sensor}"] = (
+            fitur[f"{sensor}_duration"] > batas
+        )
+
+    kolom_stuck = [
+        f"stuck_{sensor}"
+        for sensor in BATAS_STUCK
+    ]
+
+    hasil["stuck_value"] = hasil[
+        kolom_stuck
+    ].any(axis=1)
+
+    # 3. Deteksi Unusual
+    for sensor, batas in BATAS_IQR.items():
+        hasil[f"unusual_{sensor}"] = (
+            (fitur[sensor] < batas["bawah"]) |
+            (fitur[sensor] > batas["atas"])
+        )
+
+    kolom_unusual = [
+        f"unusual_{sensor}"
+        for sensor in BATAS_IQR
+    ]
+
+    hasil["unusual_value"] = hasil[
+        kolom_unusual
+    ].any(axis=1)
+
+    # 4. Penggabungan Rule-Based
+    hasil["rule_based_anomaly"] = (
+        hasil["kandidat_spike"] |
+        hasil["stuck_value"] |
+        hasil["unusual_value"]
+    )
+
+    return hasil

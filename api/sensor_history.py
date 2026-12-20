@@ -60,3 +60,19 @@ def ambil_riwayat(limit=100):
         """, (limit,)).fetchall()
 
         return [dict(row) for row in reversed(hasil)]
+def ambil_semua_riwayat():
+    """
+    Mengambil seluruh riwayat sensor
+    berdasarkan urutan waktu penyimpanan.
+    """
+
+    with koneksi_database() as conn:
+        conn.row_factory = sqlite3.Row
+
+        hasil = conn.execute("""
+            SELECT *
+            FROM sensor_history
+            ORDER BY id ASC
+        """).fetchall()
+
+        return [dict(row) for row in hasil]

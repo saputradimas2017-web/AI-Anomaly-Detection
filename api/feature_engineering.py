@@ -96,3 +96,86 @@ def buat_fitur(riwayat):
         raise ValueError("Terdapat fitur yang tidak valid")
 
     return fitur
+
+def buat_semua_fitur(riwayat):
+    """
+    Menghasilkan fitur seluruh riwayat sensor
+    untuk kebutuhan deteksi dan Severity Score.
+    """
+
+    if not riwayat:
+        raise ValueError("Riwayat sensor masih kosong")
+
+    df = pd.DataFrame(riwayat).copy()
+
+    df["waktu_tercatat"] = pd.to_datetime(
+        df["waktu_tercatat"],
+        format="ISO8601",
+        errors="raise"
+    )
+
+    df = df.sort_values(
+        "waktu_tercatat"
+    ).reset_index(drop=True)
+
+    df["gap_sec"] = (
+        df["waktu_tercatat"].diff().dt.total_seconds()
+    )
+
+    df["awal_sesi_flag"] = (
+        df["gap_sec"].isna() |
+        (df["gap_sec"] > 3600)
+    ).astype(int)
+
+    df["session_id"] = df["awal_sesi_flag"].cumsum()
+
+    df["gap_panjang_flag"] = (
+        (df["session_id"] == df["session_id"].shift()) &
+        (df["gap_sec"] > 300)
+    ).astype(int)
+
+    for sensor in ["barometer", "pm10", "pm25"]:
+
+        perubahan = (
+            df["session_id"].ne(df["session_id"].shift()) |
+            df[sensor].ne(df[sensor].shift())
+        )
+
+        grup = (
+            perubahan |
+            (df["gap_sec"] > 300)
+        ).cumsum()
+
+        waktu_awal = (
+            df.groupby(grup)["waktu_tercatat"]
+            .transform("first")
+        )
+
+        df[f"{sensor}_duration"] = (
+            df["waktu_tercatat"] - waktu_awal
+        ).dt.total_seconds() / 60
+
+        df[f"{sensor}_change_flag"] = (
+            perubahan.astype(int)
+        )
+
+        df[f"{sensor}_delta"] = (
+            df.groupby("session_id")[sensor]
+            .diff()
+            .fillna(0)
+        )
+
+    fitur = df[
+        FITUR_MODEL
+    ].copy()
+
+    fitur = fitur.replace(
+        [np.inf, -np.inf],
+        np.nan
+    )
+
+    if fitur.isna().any().any():
+        raise ValueError("Terdapat fitur yang tidak valid")
+
+    return fitur
+

@@ -1,3 +1,4 @@
+
 import joblib
 import pandas as pd
 from pathlib import Path
@@ -30,19 +31,12 @@ FITUR_MODEL = [
     "awal_sesi_flag",
 ]
 
-
-# Memuat model satu kali ketika modul dipanggil
 model = joblib.load(MODEL_PATH)
 
 
 def prediksi_ai(fitur):
     """
-    Melakukan prediksi Isolation Forest
-    menggunakan 16 fitur sesuai urutan model.
-
-    Return:
-        prediksi_if: 1 = Normal, -1 = Anomali
-        ai_anomaly: True = Anomali, False = Normal
+    Prediksi Isolation Forest untuk satu data terbaru.
     """
 
     if isinstance(fitur, dict):
@@ -74,11 +68,50 @@ def prediksi_ai(fitur):
         )
 
     hasil = model.predict(data_model)
+    skor = model.decision_function(data_model)
 
     prediksi_if = int(hasil[-1])
-    ai_anomaly = prediksi_if == -1
+    skor_if = float(skor[-1])
 
     return {
         "prediksi_if": prediksi_if,
-        "ai_anomaly": ai_anomaly,
+        "ai_anomaly": prediksi_if == -1,
+        "skor_if": skor_if
     }
+
+
+def prediksi_ai_semua(fitur):
+    """
+    Prediksi Isolation Forest untuk seluruh baris fitur.
+    """
+
+    if not isinstance(fitur, pd.DataFrame):
+        raise TypeError(
+            "Input harus berupa DataFrame."
+        )
+
+    kolom_kurang = [
+        kolom for kolom in FITUR_MODEL
+        if kolom not in fitur.columns
+    ]
+
+    if kolom_kurang:
+        raise ValueError(
+            f"Fitur model belum lengkap: {kolom_kurang}"
+        )
+
+    data_model = fitur[FITUR_MODEL].copy()
+
+    if data_model.isnull().any().any():
+        raise ValueError(
+            "Data fitur masih memiliki nilai kosong."
+        )
+
+    hasil = model.predict(data_model)
+    skor = model.decision_function(data_model)
+
+    return pd.DataFrame({
+        "prediksi_if": hasil.astype(int),
+        "ai_anomaly": hasil == -1,
+        "skor_if": skor.astype(float)
+    }, index=fitur.index)
