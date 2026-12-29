@@ -39,3 +39,12 @@ api/*_backup*.db
 
 # Temporary model comparison outputs
 outputs/pembanding_model_asli_py312.csv
+
+
+# Panji parameter analysis - exclude generated data and outputs
+analisis_parameter/data/raw/
+analisis_parameter/data/processed/
+analisis_parameter/output/
+
+# Backup files
+*.bak

@@ -1,8 +1,8 @@
-
+﻿
 import pandas as pd
 
 
-# Batas normal sensor berdasarkan data training sesi 1–41
+# Batas normal sensor berdasarkan data training sesi 1â€“41
 BATAS_SENSOR = {
     "suhu": (15.04, 38.48),
     "kelembaban": (20.50, 96.50),
@@ -12,6 +12,7 @@ BATAS_SENSOR = {
 
 # Batas skor Isolation Forest dari data training
 BATAS_IF_MIN = -0.173239383444280
+BATAS_DURASI_P95 = 780.15  # P95 durasi kejadian dari evaluasi testing (detik)
 
 SENSOR_SEVERITY = list(BATAS_SENSOR.keys())
 
@@ -245,7 +246,7 @@ def hitung_severity_score(data_hybrid):
     )
 
     # Menghitung skor durasi menggunakan P95
-    batas_durasi = ringkasan["durasi_detik"].quantile(0.95)
+    batas_durasi = BATAS_DURASI_P95
 
     if pd.isna(batas_durasi) or batas_durasi <= 0:
         batas_durasi = 1.0
