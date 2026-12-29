@@ -28,3 +28,14 @@ api/*_backup.py
 
 # Temporary analysis files
 cek_kolom.py
+# Python 3.8 virtual environment
+.venv38/
+
+# Database backups
+api/*_backup*.db
+
+# Temporary backup scripts
+*_sebelum_integrasi.bak.py
+
+# Temporary model comparison outputs
+outputs/pembanding_model_asli_py312.csv

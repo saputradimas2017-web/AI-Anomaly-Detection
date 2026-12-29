@@ -9,7 +9,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 MODEL_PATH = (
     BASE_DIR
     / "models"
-    / "hybrid_isolation_forest_no_tvoc.joblib"
+    / "hybrid_isolation_forest_no_tvoc_py38.joblib"
 )
 
 FITUR_MODEL = [
